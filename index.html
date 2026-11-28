@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>かんたん電卓</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      padding: 20px; background: linear-gradient(135deg,#e9efff,#f7f8fc);
+      font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#172033;
+    }
+    .calculator {
+      width: min(100%, 360px); padding: 24px; border-radius: 26px;
+      background: #172033; box-shadow: 0 18px 45px #17203333;
+    }
+    h1 { color:#fff; font-size:20px; margin:0 0 18px; text-align:center; }
+    #display {
+      width:100%; height:82px; border:0; border-radius:15px; padding:12px;
+      margin-bottom:18px; background:#0d1525; color:#fff; text-align:right;
+      font-size:32px; outline:none;
+    }
+    .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+    button {
+      min-height:62px; border:0; border-radius:15px; font-size:22px;
+      font-weight:600; background:#29364d; color:white; cursor:pointer;
+      -webkit-tap-highlight-color:transparent;
+    }
+    button:active { transform:scale(.96); opacity:.85; }
+    .utility { background:#536078; }
+    .operator, .equals { background:#e99b38; }
+    .zero { grid-column:span 2; }
+    #message { min-height:22px; margin:12px 2px 0; color:#ffd28e; text-align:center; font-size:14px; }
+    .note { color:#aab6cc; text-align:center; font-size:12px; margin:10px 0 0; }
+  </style>
+</head>
+<body>
+  <main class="calculator">
+    <h1>かんたん電卓</h1>
+    <input id="display" value="0" aria-label="計算結果" readonly>
+    <div class="keys">
+      <button class="utility" onclick="clearAll()">AC</button>
+      <button class="utility" onclick="toggleSign()">±</button>
+      <button class="utility" onclick="percent()">%</button>
+      <button class="operator" onclick="chooseOperator('/')">÷</button>
+
+      <button onclick="inputNumber('7')">7</button>
+      <button onclick="inputNumber('8')">8</button>
+      <button onclick="inputNumber('9')">9</button>
+      <button class="operator" onclick="chooseOperator('*')">×</button>
+
+      <button onclick="inputNumber('4')">4</button>
+      <button onclick="inputNumber('5')">5</button>
+      <button onclick="inputNumber('6')">6</button>
+      <button class="operator" onclick="chooseOperator('-')">−</button>
+
+      <button onclick="inputNumber('1')">1</button>
+      <button onclick="inputNumber('2')">2</button>
+      <button onclick="inputNumber('3')">3</button>
+      <button class="operator" onclick="chooseOperator('+')">+</button>
+
+      <button class="zero" onclick="inputNumber('0')">0</button>
+      <button onclick="inputDecimal()">.</button>
+      <button class="equals" onclick="calculate()">=</button>
+    </div>
+    <div id="message" role="status"></div>
+    <p class="note">四則演算ができるシンプルな電卓です</p>
+  </main>
+  <script>
+    const display = document.getElementById('display');
+    const message = document.getElementById('message');
+    let current = '0', first = null, operator = null, waiting = false;
+
+    function show() { display.value = current; }
+    function inputNumber(n) {
+      message.textContent = '';
+      if (waiting || current === '0' || current === 'エラー') {
+        current = n; waiting = false;
+      } else if (current.length < 14) current += n;
+      show();
+    }
+    function inputDecimal() {
+      if (waiting) { current = '0'; waiting = false; }
+      if (!current.includes('.')) current += '.';
+      show();
+    }
+    function clearAll() {
+      current = '0'; first = null; operator = null; waiting = false;
+      message.textContent = ''; show();
+    }
+    function chooseOperator(op) {
+      if (operator && !waiting) calculate(true);
+      first = Number(current); operator = op; waiting = true;
+    }
+    async function calculate(keepOperator=false) {
+      if (operator === null || first === null || waiting) return;
+      const op = operator, a = first, b = Number(current);
+      try {
+        const response = await fetch('/calculate', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({a,b,op})
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          message.textContent = data.error || '計算できませんでした';
+          return;
+        }
+        current = String(data.result);
+        show();
+        if (keepOperator) { first = Number(current); waiting = true; }
+        else { first = null; operator = null; waiting = true; }
+      } catch (e) {
+        message.textContent = '通信に失敗しました。もう一度お試しください。';
+      }
+    }
+    function toggleSign() {
+      if (current !== '0') current = String(Number(current) * -1);
+      show();
+    }
+    function percent() {
+      current = String(Number(current) / 100);
+      show();
+    }
+  </script>
+</body>
+</html>
